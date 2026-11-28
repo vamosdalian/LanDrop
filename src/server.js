@@ -15,9 +15,27 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 // ---------- options ----------
 
+const CONFIG_DIR = path.join(os.homedir(), '.config', 'landrop');
+const SAVED_DIR_FILE = path.join(CONFIG_DIR, 'dir');
+
+function loadSavedDir() {
+  try {
+    const dir = fs.readFileSync(SAVED_DIR_FILE, 'utf8').trim();
+    if (dir && path.isAbsolute(dir)) return dir;
+  } catch {}
+  return null;
+}
+
+function saveDir(dir) {
+  try {
+    fs.mkdirSync(CONFIG_DIR, { recursive: true });
+    fs.writeFileSync(SAVED_DIR_FILE, dir);
+  } catch {}
+}
+
 function parseArgs(argv) {
   const opts = {
-    dir: process.env.LANDROP_DIR || path.join(os.homedir(), 'Downloads', 'LanDrop'),
+    dir: process.env.LANDROP_DIR || loadSavedDir() || path.join(os.homedir(), 'Downloads', 'LanDrop'),
     port: Number(process.env.PORT) || 8848,
     key: true,
     open: true,
@@ -33,7 +51,7 @@ function parseArgs(argv) {
     else if (a === '--help' || a === '-h') {
       console.log(`用法: npm start -- [选项]
 
-  -d, --dir <路径>    文件保存目录 (默认 ~/Downloads/LanDrop)
+  -d, --dir <路径>    文件保存目录 (默认上次在控制台选择的目录，否则 ~/Downloads/LanDrop)
   -p, --port <端口>   监听端口 (默认 8848，被占用时自动顺延)
       --no-key        关闭访问密钥（同一网络内任何人都能上传）
       --no-open       启动后不自动打开浏览器`);
@@ -48,7 +66,7 @@ const opts = parseArgs(process.argv.slice(2));
 fs.mkdirSync(opts.dir, { recursive: true });
 
 function loadAccessKey() {
-  const cfgDir = path.join(os.homedir(), '.config', 'landrop');
+  const cfgDir = CONFIG_DIR;
   const file = path.join(cfgDir, 'key');
   try {
     const k = fs.readFileSync(file, 'utf8').trim();
@@ -264,10 +282,12 @@ async function handleUpload(req, res) {
   } catch {}
   const name = sanitizeName(rawName);
   const declared = Number(req.headers['content-length']);
+  // The save folder can change mid-upload; keep each upload in the folder it started in.
+  const dir = opts.dir;
 
   if (Number.isFinite(declared) && fsp.statfs) {
     try {
-      const st = await fsp.statfs(opts.dir);
+      const st = await fsp.statfs(dir);
       if (declared > st.bavail * st.bsize) {
         req.resume();
         return sendJson(res, 507, { error: 'Mac 磁盘空间不足' });
@@ -275,13 +295,13 @@ async function handleUpload(req, res) {
     } catch {}
   }
 
-  const tmp = path.join(opts.dir, `.landrop-${crypto.randomUUID()}.part`);
+  const tmp = path.join(dir, `.landrop-${crypto.randomUUID()}.part`);
   try {
     await pipeline(req, fs.createWriteStream(tmp, { flags: 'wx' }));
     const { size } = await fsp.stat(tmp);
     if (Number.isFinite(declared) && size !== declared) throw new Error('文件不完整，传输中断');
 
-    const finalPath = await reserveFinalPath(opts.dir, name);
+    const finalPath = await reserveFinalPath(dir, name);
     await fsp.rename(tmp, finalPath);
 
     const mtime = Number(req.headers['x-file-mtime']);
@@ -293,8 +313,8 @@ async function handleUpload(req, res) {
     const savedName = path.basename(finalPath);
     const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
     const info = { name: savedName, size, mtime: Number.isFinite(mtime) && mtime > 0 ? mtime : Date.now(), ctime: Date.now(), from: ip };
-    broadcast('file', info);
-    console.log(`  ✓ 已接收 ${savedName}  (${formatBytes(size)})  来自 ${ip}`);
+    if (dir === opts.dir) broadcast('file', info);
+    console.log(`  ✓ 已接收 ${savedName}  (${formatBytes(size)})  来自 ${ip}  → ${dir}`);
     sendJson(res, 200, { ok: true, name: savedName, size });
   } catch (err) {
     await fsp.unlink(tmp).catch(() => {});
@@ -385,6 +405,41 @@ function describeLanCheck(check) {
   };
 }
 
+// ---------- save folder ----------
+
+const CHOOSE_FOLDER_SCRIPT = [
+  'on run argv',
+  'activate',
+  'return POSIX path of (choose folder with prompt "选择 LanDrop 的保存位置" default location (POSIX file (item 1 of argv)))',
+  'end run',
+];
+
+let folderPickerOpen = false;
+
+function chooseFolderDialog(current) {
+  return new Promise((resolve, reject) => {
+    const args = CHOOSE_FOLDER_SCRIPT.flatMap((line) => ['-e', line]);
+    execFile('/usr/bin/osascript', [...args, current], (err, stdout, stderr) => {
+      if (err) {
+        if (/-128/.test(stderr)) resolve(null);
+        else reject(new Error(String(stderr).trim() || err.message));
+      } else resolve(String(stdout).trim());
+    });
+  });
+}
+
+async function setSaveDir(dir) {
+  const resolved = path.resolve(dir);
+  await fsp.mkdir(resolved, { recursive: true });
+  await fsp.access(resolved, fs.constants.W_OK);
+  opts.dir = resolved;
+  saveDir(resolved);
+  await cleanupStaleParts();
+  broadcast('dir', { dir: resolved });
+  console.log(`  保存目录已更改为 ${resolved}`);
+  return resolved;
+}
+
 function revealInFinder(target, select) {
   return new Promise((resolve, reject) => {
     let cmd;
@@ -451,6 +506,7 @@ async function handle(req, res) {
       return sendJson(res, 200, {
         device: DEVICE_NAME,
         dir: opts.dir,
+        canChooseDir: process.platform === 'darwin',
         port: PORT,
         keyEnabled: !!ACCESS_KEY,
         urls,
@@ -472,6 +528,22 @@ async function handle(req, res) {
       sseClients.add(res);
       req.on('close', () => sseClients.delete(res));
       return;
+    }
+
+    if (p === '/api/host/choose-dir' && req.method === 'POST') {
+      if (process.platform !== 'darwin') return sendJson(res, 501, { error: '仅支持在 macOS 上选择文件夹，请用 --dir 指定' });
+      if (folderPickerOpen) return sendJson(res, 409, { error: '选择窗口已经打开' });
+      folderPickerOpen = true;
+      try {
+        const picked = await chooseFolderDialog(opts.dir);
+        if (!picked) return sendJson(res, 200, { canceled: true, dir: opts.dir });
+        return sendJson(res, 200, { ok: true, dir: await setSaveDir(picked) });
+      } catch (err) {
+        const msg = err.code === 'EACCES' || err.code === 'EPERM' ? '没有写入该文件夹的权限，请换一个' : '无法打开选择窗口';
+        return sendJson(res, 400, { error: msg });
+      } finally {
+        folderPickerOpen = false;
+      }
     }
 
     if (p === '/api/host/reveal' && req.method === 'POST') {

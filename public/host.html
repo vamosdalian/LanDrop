@@ -50,12 +50,18 @@
 
         <section class="card">
           <h2>保存位置</h2>
-          <div class="folder-path" id="dir">—</div>
+          <p class="hint">手机发来的文件会保存到这个文件夹。</p>
+          <div class="folder-row">
+            <button class="folder-pick" id="chooseDir" type="button" title="选择保存位置">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span class="folder-path" id="dir">—</span>
+              <span class="folder-change">更改…</span>
+            </button>
+          </div>
           <button class="btn" id="openDir" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
             在 Finder 中打开
           </button>
-          <p class="hint" style="margin-top:12px">启动时加 <code>--dir 路径</code> 可更换保存目录。</p>
         </section>
       </div>
 

@@ -464,14 +464,37 @@ button {
   flex: none;
 }
 
-.folder-path {
-  margin: 12px 0 14px;
-  font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
-  background: var(--surface-2);
+.folder-row { margin: 12px 0 14px; }
+.folder-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.folder-pick:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.folder-pick:disabled { cursor: progress; opacity: 0.7; }
+.folder-pick > svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.folder-path {
+  flex: 1;
+  min-width: 0;
+  font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
   word-break: break-all;
 }
+.folder-change {
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.folder-pick.readonly { cursor: default; }
+.folder-pick.readonly:hover { border-color: var(--border); }
+.folder-pick.readonly .folder-change { display: none; }
 
 .received { padding: 8px; min-height: 420px; }
 .received-head {

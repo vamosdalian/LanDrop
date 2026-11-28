@@ -12,6 +12,7 @@
     lanProblemDetail: $('lanProblemDetail'),
     lanProblemFix: $('lanProblemFix'),
     dir: $('dir'),
+    chooseDir: $('chooseDir'),
     openDir: $('openDir'),
     list: $('list'),
     listHint: $('listHint'),
@@ -81,6 +82,7 @@
       if (!res.ok) throw new Error();
       info = await res.json();
       els.dir.textContent = info.dir;
+      els.chooseDir.classList.toggle('readonly', !info.canChooseDir);
       document.title = `LanDrop · ${info.device}`;
       renderLanCheck(info.lanCheck);
       if (!info.urls.length) {
@@ -159,6 +161,31 @@
 
   els.openDir.addEventListener('click', () => reveal());
 
+  els.chooseDir.addEventListener('click', async () => {
+    if (!info || !info.canChooseDir) return;
+    els.chooseDir.disabled = true;
+    try {
+      const res = await fetch('/api/host/choose-dir', { method: 'POST' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) toast(body.error || '无法更改保存位置');
+      else if (body.ok) {
+        applyDir(body.dir);
+        toast('保存位置已更改');
+      }
+    } catch {
+      toast('LanDrop 已停止运行');
+    } finally {
+      els.chooseDir.disabled = false;
+    }
+  });
+
+  function applyDir(dir) {
+    if (!info || info.dir === dir) return;
+    info.dir = dir;
+    els.dir.textContent = dir;
+    loadFiles();
+  }
+
   // ---------- file list ----------
 
   async function loadFiles() {
@@ -217,6 +244,7 @@
     es.onopen = () => setConn(true);
     es.onerror = () => setConn(false);
     es.addEventListener('lan', () => loadInfo());
+    es.addEventListener('dir', (ev) => applyDir(JSON.parse(ev.data).dir));
     es.addEventListener('file', (ev) => {
       const f = JSON.parse(ev.data);
       files = [f, ...files.filter((x) => x.name !== f.name)].slice(0, 200);

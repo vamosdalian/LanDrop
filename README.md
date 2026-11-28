@@ -25,12 +25,12 @@ npm start
 1. 终端里会打印手机访问地址和二维码，同时浏览器会自动打开 Mac 控制台 `http://localhost:8848/`
 2. 手机连接和 Mac 相同的 Wi-Fi，用相机扫描二维码
 3. 点 **照片和视频** 从相册选择，或点 **文件** 从“文件” App / iCloud 选择
-4. 文件会保存到 `~/Downloads/LanDrop`（控制台里可以一键在 Finder 中打开）
+4. 文件默认保存到 `~/Downloads/LanDrop`。在控制台的“保存位置”里点 **更改…** 可以用系统窗口选择其他文件夹，选择会立即生效，并在下次启动时沿用
 
 ### 选项
 
 ```bash
-npm start -- --dir ~/Pictures/来自手机   # 更换保存目录
+npm start -- --dir ~/Pictures/来自手机   # 本次启动使用指定目录（优先于控制台里选择的目录）
 npm start -- --port 9000                # 更换端口（默认 8848，被占用会自动顺延）
 npm start -- --no-key                   # 关闭访问密钥（同一网络内任何人都能上传）
 npm start -- --no-open                  # 启动后不自动打开浏览器
