@@ -1,0 +1,17 @@
+{
+  "name": "landrop",
+  "version": "1.0.0",
+  "description": "局域网快传：在 Mac 上启动，手机连同一 Wi-Fi 扫码即可把相册照片、视频和文件传到 Mac。",
+  "type": "module",
+  "bin": {
+    "landrop": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js --no-open"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "license": "MIT"
+}

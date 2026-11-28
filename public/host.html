@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LanDrop · 局域网快传</title>
+  <link rel="icon" href="/static/icon.svg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="host">
+    <header>
+      <div class="brand"><img src="/static/icon.svg" alt="" />LanDrop 局域网快传</div>
+      <span id="conn" class="status-dot checking">连接中…</span>
+    </header>
+
+    <div class="layout">
+      <div class="side">
+        <section class="card">
+          <h2>用手机扫码</h2>
+          <p class="hint">手机连接和这台 Mac 相同的 Wi-Fi，用相机扫描二维码打开发送页面。</p>
+          <div class="qr-box" id="qr"><div class="skeleton"></div></div>
+          <div class="url-row">
+            <code id="url">正在获取局域网地址…</code>
+            <button class="btn sm" id="copyUrl" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+              复制
+            </button>
+          </div>
+          <select id="iface" class="iface-select" hidden aria-label="选择网络"></select>
+          <div id="noLan" class="banner error" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
+            <div>没有检测到局域网地址。请确认 Mac 已连接 Wi-Fi，然后刷新此页面。</div>
+          </div>
+          <ol class="steps">
+            <li><span>1</span>手机和 Mac 连接同一个 Wi-Fi</li>
+            <li><span>2</span>扫码，或在 Safari 中输入上面的地址</li>
+            <li><span>3</span>选择照片、视频或文件，自动保存到 Mac</li>
+          </ol>
+        </section>
+
+        <section class="card">
+          <h2>保存位置</h2>
+          <div class="folder-path" id="dir">—</div>
+          <button class="btn" id="openDir" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            在 Finder 中打开
+          </button>
+          <p class="hint" style="margin-top:12px">启动时加 <code>--dir 路径</code> 可更换保存目录。</p>
+        </section>
+      </div>
+
+      <section class="card received">
+        <div class="received-head">
+          <div>
+            <h2>已收到的文件</h2>
+            <p class="hint" id="listHint">新文件会实时出现在这里</p>
+          </div>
+          <div class="stats">
+            <div class="stat"><b id="sessionCount">0</b><span>本次接收</span></div>
+            <div class="stat"><b id="sessionSize">0 B</b><span>本次大小</span></div>
+          </div>
+        </div>
+        <div class="received-list" id="list">
+          <div class="empty">正在读取文件夹…</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/static/host.js"></script>
+</body>
+</html>
