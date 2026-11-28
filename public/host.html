@@ -28,6 +28,10 @@
             </button>
           </div>
           <select id="iface" class="iface-select" hidden aria-label="选择网络"></select>
+          <div id="lanProblem" class="banner error" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
+            <div><strong id="lanProblemTitle"></strong><div id="lanProblemDetail"></div><div id="lanProblemFix" style="margin-top:6px"></div></div>
+          </div>
           <div id="noLan" class="banner error" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
             <div>没有检测到局域网地址。请确认 Mac 已连接 Wi-Fi，然后刷新此页面。</div>

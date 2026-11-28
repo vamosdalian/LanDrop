@@ -7,6 +7,10 @@
     copy: $('copyUrl'),
     iface: $('iface'),
     noLan: $('noLan'),
+    lanProblem: $('lanProblem'),
+    lanProblemTitle: $('lanProblemTitle'),
+    lanProblemDetail: $('lanProblemDetail'),
+    lanProblemFix: $('lanProblemFix'),
     dir: $('dir'),
     openDir: $('openDir'),
     list: $('list'),
@@ -78,6 +82,7 @@
       info = await res.json();
       els.dir.textContent = info.dir;
       document.title = `LanDrop · ${info.device}`;
+      renderLanCheck(info.lanCheck);
       if (!info.urls.length) {
         els.noLan.hidden = false;
         els.qr.innerHTML = '';
@@ -88,14 +93,27 @@
       }
       els.noLan.hidden = true;
       els.qr.hidden = false;
+      const selected = Math.min(Number(els.iface.value) || 0, info.urls.length - 1);
       els.iface.hidden = info.urls.length < 2;
       els.iface.innerHTML = info.urls
         .map((u, i) => `<option value="${i}">${escapeHtml(u.address)} (${escapeHtml(u.iface)})</option>`)
         .join('');
-      showUrl(0);
+      els.iface.value = String(selected);
+      showUrl(selected);
     } catch {
       els.url.textContent = '无法获取地址，请刷新';
     }
+  }
+
+  function renderLanCheck(check) {
+    const problem = check && check.problem;
+    els.lanProblem.hidden = !problem;
+    if (problem) {
+      els.lanProblemTitle.textContent = problem.title;
+      els.lanProblemDetail.textContent = problem.detail;
+      els.lanProblemFix.textContent = problem.fix;
+    }
+    if (check && check.status === 'checking') setTimeout(loadInfo, 1500);
   }
 
   function showUrl(i) {
@@ -198,6 +216,7 @@
     const es = new EventSource('/api/host/events');
     es.onopen = () => setConn(true);
     es.onerror = () => setConn(false);
+    es.addEventListener('lan', () => loadInfo());
     es.addEventListener('file', (ev) => {
       const f = JSON.parse(ev.data);
       files = [f, ...files.filter((x) => x.name !== f.name)].slice(0, 200);

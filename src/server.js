@@ -70,6 +70,7 @@ const DEVICE_NAME = (os.hostname() || 'Mac').replace(/\.local$/, '');
 function lanAddresses() {
   const list = [];
   for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+    if (/^(utun|ipsec|ppp|gpd|tun|tap|awdl|llw|docker|veth|vmnet)/.test(name)) continue;
     for (const a of addrs || []) {
       if (a.family !== 'IPv4' || a.internal) continue;
       if (a.address.startsWith('169.254.')) continue;
@@ -83,7 +84,7 @@ function lanAddresses() {
     if (address.startsWith('192.168.')) s += 4;
     else if (address.startsWith('10.')) s += 3;
     else if (/^172\.(1[6-9]|2\d|3[01])\./.test(address)) s += 2;
-    if (/^(utun|bridge|vmnet|docker|veth|awdl|llw)/.test(iface)) s -= 20;
+    if (/^bridge/.test(iface)) s -= 5;
     return s;
   };
   return list.sort((a, b) => score(b) - score(a));
@@ -312,6 +313,78 @@ function formatBytes(n) {
   return `${n.toFixed(n < 10 ? 1 : 0)} ${units[i]}`;
 }
 
+// ---------- LAN reachability self-check ----------
+
+const FIREWALL_TOOL = '/usr/libexec/ApplicationFirewall/socketfilterfw';
+const MANAGED_FIREWALL_PLIST = '/Library/Managed Preferences/com.apple.security.firewall.plist';
+
+let lanCheck = { status: 'checking' };
+
+function probeAddress(address) {
+  return new Promise((resolve) => {
+    const req = http.get(
+      {
+        host: address,
+        port: PORT,
+        path: '/api/ping',
+        headers: ACCESS_KEY ? { 'x-access-key': ACCESS_KEY } : {},
+        timeout: 3000,
+        agent: false,
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode === 200 ? null : `HTTP ${res.statusCode}`);
+      },
+    );
+    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
+    req.on('error', (err) => resolve(err.code || err.message));
+  });
+}
+
+function run(cmd, args) {
+  return new Promise((resolve) => execFile(cmd, args, { timeout: 3000 }, (err, stdout) => resolve(err ? '' : String(stdout))));
+}
+
+async function firewallBlocksAll() {
+  if (process.platform !== 'darwin') return { blockAll: false, managed: false };
+  const [state, managed] = await Promise.all([
+    run(FIREWALL_TOOL, ['--getblockall']),
+    fs.existsSync(MANAGED_FIREWALL_PLIST) ? run('/usr/bin/plutil', ['-extract', 'BlockAllIncoming', 'raw', MANAGED_FIREWALL_PLIST]) : '',
+  ]);
+  return { blockAll: /blocking all/i.test(state), managed: managed.trim() === 'true' };
+}
+
+async function checkLanReachability() {
+  const addr = lanAddresses()[0];
+  if (!addr) return { status: 'no-lan' };
+  const error = await probeAddress(addr.address);
+  if (!error) return { status: 'ok', address: addr.address };
+  return { status: 'blocked', address: addr.address, error, ...(await firewallBlocksAll()) };
+}
+
+function describeLanCheck(check) {
+  if (check.status !== 'blocked') return null;
+  if (check.managed) {
+    return {
+      title: '手机无法连接到这台 Mac',
+      detail: '这台 Mac 的防火墙被公司管理配置设为“阻止所有传入连接”，无法在系统设置中关闭。LanDrop 本身运行正常，但手机打开地址会提示“无法访问此网站”。',
+      fix: '可以改用 AirDrop、在未受公司管理的 Mac 上运行 LanDrop，或联系 IT 放开该限制。',
+    };
+  }
+  if (check.blockAll) {
+    return {
+      title: '手机无法连接到这台 Mac',
+      detail: 'macOS 防火墙开启了“阻止所有传入连接”。',
+      fix: '打开 系统设置 → 网络 → 防火墙 → 选项，关闭“阻止所有传入连接”，并允许 node 接受传入连接，然后重启 LanDrop。',
+    };
+  }
+  return {
+    title: '手机可能无法连接到这台 Mac',
+    detail: `连接本机局域网地址 ${check.address} 失败（${check.error}）。`,
+    fix: '可能被防火墙、VPN（如 GlobalProtect）或安全软件拦截。请在 系统设置 → 网络 → 防火墙 → 选项 中允许 node，或暂时断开 VPN 后重启 LanDrop。',
+  };
+}
+
 function revealInFinder(target, select) {
   return new Promise((resolve, reject) => {
     let cmd;
@@ -375,7 +448,14 @@ async function handle(req, res) {
     if (p === '/api/host/info' && req.method === 'GET') {
       const addrs = lanAddresses();
       const urls = addrs.map((a) => ({ ...a, url: phoneUrl(a.address), qr: toSvg(phoneUrl(a.address)) }));
-      return sendJson(res, 200, { device: DEVICE_NAME, dir: opts.dir, port: PORT, keyEnabled: !!ACCESS_KEY, urls });
+      return sendJson(res, 200, {
+        device: DEVICE_NAME,
+        dir: opts.dir,
+        port: PORT,
+        keyEnabled: !!ACCESS_KEY,
+        urls,
+        lanCheck: { status: lanCheck.status, problem: describeLanCheck(lanCheck) },
+      });
     }
 
     if (p === '/api/host/files' && req.method === 'GET') {
@@ -468,11 +548,24 @@ if (addrs.length === 0) {
   console.log(toTerminal(phoneUrl(addrs[0].address)));
   console.log();
 }
-console.log('  按 Ctrl+C 退出\n');
-
 if (opts.open && process.platform === 'darwin') {
   execFile('open', [hostUrl], () => {});
 }
+
+lanCheck = await checkLanReachability();
+const problem = describeLanCheck(lanCheck);
+if (problem) {
+  console.log(`  \x1b[33m⚠ ${problem.title}\x1b[0m`);
+  console.log(`    ${problem.detail}`);
+  console.log(`    ${problem.fix}\n`);
+}
+console.log('  按 Ctrl+C 退出\n');
+
+setInterval(async () => {
+  const prev = lanCheck.status;
+  lanCheck = await checkLanReachability();
+  if (lanCheck.status !== prev) broadcast('lan', { status: lanCheck.status });
+}, 30_000).unref();
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
