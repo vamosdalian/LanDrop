@@ -15,7 +15,6 @@
     chooseDir: $('chooseDir'),
     openDir: $('openDir'),
     list: $('list'),
-    listHint: $('listHint'),
     sessionCount: $('sessionCount'),
     sessionSize: $('sessionSize'),
     toast: $('toast'),
@@ -202,10 +201,8 @@
   function renderFiles() {
     if (!files.length) {
       els.list.innerHTML = `<div class="empty">${ICONS.inbox}<strong>还没有收到文件</strong>用手机扫描左侧二维码，选择照片或文件后会出现在这里。</div>`;
-      els.listHint.textContent = '新文件会实时出现在这里';
       return;
     }
-    els.listHint.textContent = `文件夹中最近的 ${files.length} 个文件`;
     let html = '';
     let lastDay = '';
     for (const f of files) {
