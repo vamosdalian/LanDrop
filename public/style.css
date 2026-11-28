@@ -362,6 +362,23 @@ button {
   gap: 20px;
   align-items: start;
 }
+.page-alert {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  color: var(--danger);
+  font-size: 14px;
+}
+.page-alert svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+.page-alert strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.page-alert p { margin: 0; }
+.page-alert p + p { margin-top: 4px; }
+
 .host .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
 .host .received { min-width: 0; }
 .host .side .card { padding: 22px; }
